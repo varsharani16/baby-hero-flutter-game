@@ -55,3 +55,45 @@ class GameFinish {
   final double height;
 }
 
+
+// LEVEL 2 - Harder Layout
+
+const List<GamePlatform> level2Platforms = [
+  GamePlatform(240, 140, 110),
+  GamePlatform(420, 190, 100),
+  GamePlatform(610, 125, 105),
+  GamePlatform(810, 205, 100),
+  GamePlatform(1010, 145, 110),
+  GamePlatform(1220, 220, 100),
+  GamePlatform(1430, 155, 110),
+  GamePlatform(1640, 210, 120),
+  GamePlatform(1850, 145, 110),
+];
+
+const List<Chocolate> level2Chocolates = [
+  Chocolate(130, 65),
+  Chocolate(270, 185),
+  Chocolate(340, 65),
+  Chocolate(450, 235),
+  Chocolate(540, 65),
+  Chocolate(640, 170),
+  Chocolate(730, 65),
+  Chocolate(840, 250),
+  Chocolate(940, 65),
+  Chocolate(1040, 190),
+  Chocolate(1140, 65),
+  Chocolate(1250, 265),
+  Chocolate(1360, 65),
+  Chocolate(1460, 200),
+  Chocolate(1570, 65),
+  Chocolate(1670, 255),
+  Chocolate(1780, 65),
+  Chocolate(1880, 190),
+  Chocolate(1980, 65),
+];
+
+const GameFinish level2Finish = GameFinish(
+  x: 2050,
+  width: 50,
+  height: 120,
+);

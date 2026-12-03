@@ -11,11 +11,18 @@ import '../widgets/score_board.dart';
 import 'result_screen.dart';
 import '../game/sprite_animation.dart';
 import '../game/collection_effect.dart';
+import 'dart:ui' as ui;
+import 'package:flutter/services.dart';
 
 
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key});
+  final int level;
+
+  const GameScreen({
+    super.key,
+    this.level = 1,
+  });
 
   @override
   State<GameScreen> createState() => _GameScreenState();
@@ -29,6 +36,7 @@ class _GameScreenState extends State<GameScreen>
   final List<CollectionEffect> collectionEffects = [];
 
   Size screenSize = Size.zero;
+  ui.Image? groundTexture;
 
   double lastTime = 0;
   double playerX = 40;
@@ -67,7 +75,7 @@ class _GameScreenState extends State<GameScreen>
 
 
   final List<GameEnemy> gameEnemies = [
-    // Enemy on the first platform
+    // Enemy on the first platform level 1
     GameEnemy(
       x: 240,
       y: 0,
@@ -92,6 +100,56 @@ class _GameScreenState extends State<GameScreen>
   ];
 
 
+  final List<GameEnemy> level2Enemies = [
+    // Enemy on Level 2 platform 1
+    GameEnemy(
+      x: 260,
+      y: 0,
+      width: 40,
+      height: 40,
+      platformLeft: 240,
+      platformRight: 350,
+      speed: 85,
+    ),
+
+    // Enemy on Level 2 platform 2
+    GameEnemy(
+      x: 630,
+      y: 0,
+      width: 40,
+      height: 40,
+      platformLeft: 610,
+      platformRight: 715,
+      speed: 95,
+    ),
+
+    // Ground enemy
+    GameEnemy(
+      x: 900,
+      y: 0,
+      width: 40,
+      height: 40,
+      platformLeft: 850,
+      platformRight: 1100,
+      speed: 100,
+      isGroundEnemy: true,
+    ),
+
+    // Enemy on Level 2 platform 4
+    GameEnemy(
+      x: 1450,
+      y: 0,
+      width: 40,
+      height: 40,
+      platformLeft: 1430,
+      platformRight: 1540,
+      speed: 110,
+    ),
+  ];
+
+  List<GameEnemy> get currentEnemies =>
+      widget.level == 2 ? level2Enemies : gameEnemies;
+
   bool gameOver = false;
 
   final List<HealthPowerUp> healthPowerUps = [
@@ -99,7 +157,24 @@ class _GameScreenState extends State<GameScreen>
     HealthPowerUp(x: 1000, y: 0),
   ];
 
-  static const GameFinish levelFinish = GameFinish(x: 1850);
+
+  final List<HealthPowerUp> level2HealthPowerUps = [
+    HealthPowerUp(x: 750, y: 0),
+    HealthPowerUp(x: 1350, y: 0),
+    HealthPowerUp(x: 1900, y: 0),
+  ];
+
+  List<HealthPowerUp> get currentHealthPowerUps =>
+      widget.level == 2 ? level2HealthPowerUps : healthPowerUps;
+
+  GameFinish get levelFinish =>
+      widget.level == 2 ? level2Finish : const GameFinish(x: 1850);
+
+  List<GamePlatform> get currentPlatforms =>
+      widget.level == 2 ? level2Platforms : gamePlatforms;
+
+  List<Chocolate> get currentChocolates =>
+      widget.level == 2 ? level2Chocolates : gameChocolates;
 
 
 
@@ -107,6 +182,7 @@ class _GameScreenState extends State<GameScreen>
   void initState() {
     super.initState();
     print('BABY HERO GAME STARTED');
+    loadGroundTexture();
     clock.start();
     loadHeroAnimations();
     ticker = AnimationController(
@@ -115,6 +191,24 @@ class _GameScreenState extends State<GameScreen>
     )
       ..addListener(updateGame)
       ..repeat();
+  }
+
+  Future<void> loadGroundTexture() async {
+    final data = await rootBundle.load(
+      'assets/images/ground_texture.png',
+    );
+
+    final codec = await ui.instantiateImageCodec(
+      data.buffer.asUint8List(),
+    );
+
+    final frame = await codec.getNextFrame();
+
+    if (!mounted) return;
+
+    setState(() {
+      groundTexture = frame.image;
+    });
   }
 
 
@@ -198,7 +292,7 @@ class _GameScreenState extends State<GameScreen>
       bool landed = false;
       bool hitPlatformFromBelow = false;
 
-      for (final platform in gamePlatforms) {
+      for (final platform in currentPlatforms) {
         final platformLeft = platform.x;
         final platformRight = platform.x + platform.width;
         final platformTop = groundY - platform.height;
@@ -287,7 +381,7 @@ class _GameScreenState extends State<GameScreen>
 //enemy collision with baby
 
 
-      for (final enemy in gameEnemies) {
+      for (final enemy in currentEnemies) {
         final enemyRect = Rect.fromLTWH(
           enemy.x,
           enemy.y,
@@ -323,7 +417,7 @@ class _GameScreenState extends State<GameScreen>
       //restore life, heart collection
 
 
-      for (final heart in healthPowerUps) {
+      for (final heart in currentHealthPowerUps) {
         final heartRect = Rect.fromLTWH(
           heart.x,
           groundY - heart.size - 50,
@@ -343,10 +437,10 @@ class _GameScreenState extends State<GameScreen>
 
 
 
-      for (int i = 0; i < gameChocolates.length; i++) {
+      for (int i = 0; i < currentChocolates.length; i++) {
         if (collected.contains(i)) continue;
 
-        final chocolate = gameChocolates[i];
+        final chocolate = currentChocolates[i];
 
         final chocolateRect = Rect.fromLTWH(
           chocolate.x,
@@ -378,7 +472,7 @@ class _GameScreenState extends State<GameScreen>
       );
 
       final allChocolatesCollected =
-          collected.length == gameChocolates.length;
+          collected.length == currentChocolates.length;
 
       final reachedFinish = heroRect.overlaps(finishRect);
 
@@ -390,31 +484,49 @@ class _GameScreenState extends State<GameScreen>
       }
     });
 
+
     if (completed && !navigating) {
       navigating = true;
 
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
 
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ResultScreen(
-              score: score,
-              collected: collected.length,
-              total: gameChocolates.length,
+        if (widget.level == 1) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => GameScreen(level: 2),
             ),
-          ),
-        );
+          );
+        } else {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ResultScreen(
+                score: score,
+                collected: collected.length,
+                total: currentChocolates.length,
+              ),
+            ),
+          );
+        }
       });
     }
 
+
     //enemy position
-    for (final enemy in gameEnemies) {
+    for (final enemy in currentEnemies) {
       if (enemy.isGroundEnemy) {
         enemy.y = groundY - enemy.height;
       } else {
-        enemy.y = groundY - 105 - enemy.height;
+        final platform = currentPlatforms.firstWhere(
+              (p) =>
+          enemy.x + enemy.width > p.x &&
+              enemy.x < p.x + p.width,
+          orElse: () => GamePlatform(0, 0, 0),
+        );
+
+        enemy.y = groundY - platform.height - enemy.height;
       }
 
       enemy.update(dt);
@@ -467,17 +579,20 @@ class _GameScreenState extends State<GameScreen>
                       playerY: playerY,
                       cameraX: cameraX,
                       groundY: groundY,
-                      platforms: gamePlatforms,
-                      chocolates: gameChocolates,
+                      platforms: currentPlatforms,
+                      chocolates: currentChocolates,
                       collected: collected,
                       collectionEffects: collectionEffects,
-                      enemies: gameEnemies,
-                      healthPowerUps: healthPowerUps,
+                      enemies: currentEnemies,
+                      healthPowerUps: currentHealthPowerUps,
                       finish: levelFinish,
                       facingLeft: facingLeft,
+                      groundTexture: groundTexture,
+                      isLevel2: widget.level == 2,
                       hideHero: invincibilityTimer > 0 &&
                           (invincibilityTimer * 10).floor().isEven,
                       heroAnimation: activeAnimation,
+                      //showTrees: widget.level == 1,
 
                     ),
                   ),
@@ -489,7 +604,7 @@ class _GameScreenState extends State<GameScreen>
                   child: ScoreBoard(
                     score: score,
                     collected: collected.length,
-                    total: gameChocolates.length,
+                    total: currentChocolates.length,
                     lives: lives,
                   ),
                 ),
@@ -648,23 +763,30 @@ class _GameScreenState extends State<GameScreen>
                                     lives=3;
                                     invincibilityTimer = 0;
                                     collected.clear();
+                                    for (final heart in currentHealthPowerUps) {
+                                      heart.collected = false;
+                                    }
                                     collectionEffects.clear();
                                     jumping = false;
                                     leftPressed = false;
                                     rightPressed = false;
                                     cameraX = 0;
 
-                                    for (final enemy in gameEnemies) {
+                                    for (final enemy in currentEnemies) {
                                       enemy.reset();
-                                      enemy.y = groundY -
-                                          gamePlatforms.firstWhere(
-                                                (p) =>
-                                            enemy.x + enemy.width > p.x &&
-                                                enemy.x < p.x + p.width,
-                                            orElse: () =>
-                                                GamePlatform(0, 0, 0),
-                                          ).height -
-                                          enemy.height;
+
+                                      if (enemy.isGroundEnemy) {
+                                        enemy.y = groundY - enemy.height;
+                                      } else {
+                                        final platform = currentPlatforms.firstWhere(
+                                              (p) =>
+                                          enemy.x + enemy.width > p.x &&
+                                              enemy.x < p.x + p.width,
+                                          orElse: () => GamePlatform(0, 0, 0),
+                                        );
+
+                                        enemy.y = groundY - platform.height - enemy.height;
+                                      }
                                     }
 
                                     activeAnimation = idleAnimation;

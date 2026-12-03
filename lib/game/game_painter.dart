@@ -5,6 +5,7 @@ import 'game_data.dart';
 import 'health_powerup.dart';
 import 'sprite_animation.dart';
 import 'collection_effect.dart';
+import 'dart:ui' as ui;
 
 class GamePainter extends CustomPainter {
   final double playerX;
@@ -21,6 +22,9 @@ class GamePainter extends CustomPainter {
   final List<HealthPowerUp> healthPowerUps;
   final GameFinish finish;
   final bool facingLeft;
+  //final bool showTrees;
+  final ui.Image? groundTexture;
+  final bool isLevel2;
 
   GamePainter({
     required this.playerX,
@@ -35,8 +39,11 @@ class GamePainter extends CustomPainter {
     required this.healthPowerUps,
     required this.finish,
     required this.facingLeft,
+    required this.groundTexture,
+    required this.isLevel2,
     this.hideHero = false,
     this.heroAnimation,
+   //this.showTrees = true,
 
 
 
@@ -64,17 +71,67 @@ class GamePainter extends CustomPainter {
       canvas.drawCircle(Offset(x + 40, y), 16, cloudPaint);
     }
 
-    // Ground
-    canvas.drawRect(
-      Rect.fromLTWH(0, groundY, size.width,
-          size.height - groundY),
-      Paint()..color = const Color(0xFF99603B),
-    );
 
-    canvas.drawRect(
-      Rect.fromLTWH(0, groundY, size.width, 9),
-      Paint()..color = const Color(0xFF279447),
-    );
+
+    // Ground - repeating grass and soil texture
+    final groundHeight = size.height - groundY;
+
+    if (groundTexture != null) {
+      final texture = groundTexture!;
+
+      final tileWidth =
+          groundHeight * texture.width / texture.height;
+
+      final sourceRect = Rect.fromLTWH(
+        0,
+        0,
+        texture.width.toDouble(),
+        texture.height.toDouble(),
+      );
+
+      final paint = Paint()
+        ..filterQuality = FilterQuality.high;
+
+      final offset = cameraX % tileWidth;
+
+      for (double x = -offset; x < size.width; x += tileWidth) {
+        canvas.drawImageRect(
+          texture,
+          sourceRect,
+          Rect.fromLTWH(
+            x,
+            groundY,
+            tileWidth,
+            groundHeight,
+          ),
+          paint,
+        );
+      }
+    } else {
+      // Temporary fallback while image loads
+      canvas.drawRect(
+        Rect.fromLTWH(
+          0,
+          groundY,
+          size.width,
+          groundHeight,
+        ),
+        Paint()..color = const Color(0xFF99603B),
+      );
+    }
+
+
+
+    //level1 tree
+    //if (showTrees) {
+      //drawTree(canvas, 150 - cameraX, groundY);
+      //drawTree(canvas, 550 - cameraX, groundY);
+      //drawTree(canvas, 950 - cameraX, groundY);
+      //drawTree(canvas, 1400 - cameraX, groundY);
+      //drawTree(canvas, 1850 - cameraX, groundY);
+    //}
+
+
 
     // Floating platforms
     for (final platform in platforms) {
@@ -86,19 +143,74 @@ class GamePainter extends CustomPainter {
 
       final top = groundY - platform.height;
 
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, top, platform.width, 18),
-          const Radius.circular(5),
-        ),
-        Paint()..color = const Color(0xFF278D39),
-      );
+      if (isLevel2) {
+        // Level 2 - purple and gold platforms
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x - 2, top - 2, platform.width + 4, 24),
+            const Radius.circular(8),
+          ),
+          Paint()..color = const Color(0xFFFFD54F),
+        );
 
-      canvas.drawRect(
-        Rect.fromLTWH(x, top + 10, platform.width, 9),
-        Paint()..color = const Color(0xFF86502D),
-      );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(x, top, platform.width, 18),
+            const Radius.circular(7),
+          ),
+          Paint()..color = const Color(0xFF7B1FA2),
+        );
+
+        canvas.drawRect(
+          Rect.fromLTWH(x, top + 10, platform.width, 9),
+          Paint()..color = const Color(0xFF4A148C),
+        );
+      } else {
+        // Level 1 - realistic grass and soil texture
+        if (groundTexture != null) {
+          final texture = groundTexture!;
+          final tileHeight = 24.0;
+          final tileWidth =
+              tileHeight * texture.width / texture.height;
+
+          final sourceRect = Rect.fromLTWH(
+            0,
+            0,
+            texture.width.toDouble(),
+            texture.height.toDouble(),
+          );
+
+          canvas.save();
+
+          canvas.clipRect(
+            Rect.fromLTWH(x, top, platform.width, tileHeight),
+          );
+
+          final paint = Paint()
+            ..filterQuality = FilterQuality.high;
+
+          for (double tileX = x;
+          tileX < x + platform.width;
+          tileX += tileWidth) {
+            canvas.drawImageRect(
+              texture,
+              sourceRect,
+              Rect.fromLTWH(
+                tileX,
+                top,
+                tileWidth,
+                tileHeight,
+              ),
+              paint,
+            );
+          }
+
+          canvas.restore();
+        }
+      }
     }
+
+
 
 
 
@@ -497,4 +609,43 @@ class GamePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant GamePainter oldDelegate) => true;
+
+
+  void drawTree(Canvas canvas, double x, double groundY) {
+    // Tree trunk
+    final trunkPaint = Paint()
+      ..color = const Color(0xFF795548);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(x + 18, groundY - 85, 18, 85),
+        const Radius.circular(5),
+      ),
+      trunkPaint,
+    );
+
+    // Tree leaves
+    final leavesPaint = Paint()
+      ..color = const Color(0xFF228B22);
+
+    canvas.drawCircle(
+      Offset(x + 27, groundY - 105),
+      35,
+      leavesPaint,
+    );
+
+    canvas.drawCircle(
+      Offset(x + 5, groundY - 85),
+      25,
+      leavesPaint,
+    );
+
+    canvas.drawCircle(
+      Offset(x + 49, groundY - 85),
+      25,
+      leavesPaint,
+    );
+  }
 }
+
+
